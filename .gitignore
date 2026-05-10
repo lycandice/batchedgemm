@@ -1,1 +1,39 @@
+# CMake 构建目录和生成文件
 build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+install_manifest.txt
+
+# 编译产物
+bin/
+lib/
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+
+# 项目运行时生成的日志/结果文件
+*.log
+benchmark_results.*
+performance.*
+config.log
+
+# 编辑器和本地工具配置
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 系统缓存文件
+.DS_Store
+Thumbs.db

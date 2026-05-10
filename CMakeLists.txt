@@ -1,159 +1,101 @@
-# 设置需要的最低的 cmake 版本
-cmake_minimum_required(VERSION 2.8.12)
+# 需要 CUDA Toolkit 的导入目标，以及 target_link_options 等现代目标属性。
+cmake_minimum_required(VERSION 3.17)
 
-if(NOT CMAKE_C_COMPILER)
-  set(CMAKE_C_COMPILER "/opt/intel/oneapi/compiler/2024.2/bin/icx" CACHE STRING "C compiler" FORCE)
-endif()
-
+# 如果没有在命令行指定编译器，则优先从 PATH 和常见安装路径寻找 oneAPI SYCL 编译器。
 if(NOT CMAKE_CXX_COMPILER)
-  set(CMAKE_CXX_COMPILER "/opt/intel/oneapi/compiler/2024.2/bin/icpx" CACHE STRING "C++ compiler" FORCE)
-endif()
-
-if(POLICY CMP0022)
-  cmake_policy(SET CMP0022 NEW)
-endif()
-
-if(POLICY CMP0028)
-  cmake_policy(SET CMP0028 NEW)
-endif()
-
-if(POLICY CMP0054)
-  cmake_policy(SET CMP0054 NEW)
-endif()
-
-if(POLICY CMP0042)
-  cmake_policy(SET CMP0042 NEW)
-endif()
-
-if(POLICY CMP0065)
-  cmake_policy(SET CMP0065 NEW)
-endif()
-
-if(POLICY CMP0056)
-  cmake_policy(SET CMP0056 NEW)
-endif()
-
-if(POLICY CMP0060)
-  cmake_policy(SET CMP0060 NEW)
-endif()
-
-if(POLICY CMP0066)
-  cmake_policy(SET CMP0066 NEW)
-endif()
-
-if(POLICY CMP0074)
-  cmake_policy(SET CMP0074 NEW)
-endif()
-
-if(POLICY CMP0082)
-  cmake_policy(SET CMP0082 NEW)
-endif()
-
-if("${CMAKE_BUILD_TYPE}" STREQUAL "")
-  message(STATUS "CMAKE_BUILD_TYPE is unset, defaulting to Release")
-  set(CMAKE_BUILD_TYPE "Release" CACHE STRING
-    "Choose the type of build, options are: None Debug Release RelWithDebInfo MinSizeRel RelWithAssert RelWithMDd...")
-endif()
-
-set(PROJECT_NAME "XHCL")
-set(PROJECT_FULL_NAME "XinHe High Performance Compute Library for SYCL (XHCL)")
-set(PROJECT_VERSION "0.0.0")
-
-if(CMAKE_VERSION VERSION_LESS 3.0)
-  project(${PROJECT_NAME} C CXX)
-else()
-  cmake_policy(SET CMP0048 NEW)
-  project(${PROJECT_NAME} VERSION "${PROJECT_VERSION}" LANGUAGES C CXX)
-endif()
-
-# Set the target architecture.
-if(NOT XHCL_TARGET_ARCH)
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64.*|AARCH64.*|arm64.*|ARM64.*)")
-    set(XHCL_TARGET_ARCH "AARCH64")
-  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ppc64.*|PPC64.*|powerpc64.*)")
-    set(XHCL_TARGET_ARCH "PPC64")
-  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(s390x.*|S390X.*)")
-    set(XHCL_TARGET_ARCH "S390X")
-  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(rv.*|RV.*|riscv.*|RISCV.*)")
-    set(XHCL_TARGET_ARCH "RV64")
-  else()
-    set(XHCL_TARGET_ARCH "X64")
-  endif()
-endif()
-
-list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
-
-set(LIB_PACKAGE_NAME "xhcl")
-set(CMAKE_SRC_CCXX_FLAGS) # SRC specifics
-set(CMAKE_EXAMPLE_CCXX_FLAGS) # EXAMPLE specifics
-set(CMAKE_TEST_CCXX_FLAGS) # TESTS specifics
-
-string(TOUPPER "${CMAKE_BUILD_TYPE}" UPPERCASE_CMAKE_BUILD_TYPE)
-
-# Set output directories for the project
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-
-message(STATUS "XHCL_TARGET_ARCH: ${XHCL_TARGET_ARCH}")
-
-option(CUDA_PLATFORM "NVIDIA GPU" ON)
-
-if(CUDA_PLATFORM)
-  add_compile_definitions(NVIDIA_PLATFORM)
-  add_compile_definitions(SET_DEVICE_CUDA)
-
-  # 设置 CUDA 相关的参数
-  find_package(CUDA REQUIRED)
-  include_directories(${CUDA_INCLUDE_DIRS})
-
-  find_path(CUDNN_INCLUDE_DIR cudnn.h
+  find_program(BATCHEDGEMM_ICPX
+    NAMES icpx
     HINTS
-    ${CUDA_TOOLKIT_ROOT_DIR}
-    "/usr/local/cuda"
-    "/usr/local/corex"
-    "/usr/"
-    "/home/cudnn/"
-    PATH_SUFFIXES include include/cudnn include/x86_64-linux-gnu/cudnn
+      "$ENV{HOME}/.local/bin"
+      "/opt/intel/oneapi/compiler/2024.2/bin"
   )
 
-  find_library(CUDNN_LIBRARY
-    NAMES cudnn
-    HINTS
-    ${CUDA_TOOLKIT_ROOT_DIR}
-    "/usr/local/cuda"
-    "/usr/local/corex"
-    "/usr/"
-    "/home/cudnn/"
-    PATH_SUFFIXES lib64 lib lib/x86_64-linux-gnu/cudnn
-  )
-
-  if(CUDNN_INCLUDE_DIR AND CUDNN_LIBRARY)
-    set(CUDNN_FOUND TRUE)
-  else()
-    set(CUDNN_FOUND FALSE)
-  endif()
-
-  if(CUDNN_FOUND)
-    set(CUDNN_LIBRARIES ${CUDNN_LIBRARY})
-    set(CUDNN_INCLUDE_DIRS ${CUDNN_INCLUDE_DIR})
-    include_directories(${CUDNN_INCLUDE_DIRS})
-    message(STATUS "Found cuDNN: ${CUDNN_LIBRARY}")
-    message(STATUS "cuDNN include directory: ${CUDNN_INCLUDE_DIR}")
-  else()
-    message(FATAL_ERROR "cuDNN not found!")
+  if(BATCHEDGEMM_ICPX)
+    set(CMAKE_CXX_COMPILER "${BATCHEDGEMM_ICPX}" CACHE FILEPATH "C++ compiler")
   endif()
 endif()
 
+# 项目只编译 C++/SYCL 源码，不需要单独启用 C 语言。
+project(batchedgemm LANGUAGES CXX)
 
-if(BUILD_TEST_MODULE)
-  add_subdirectory(test_module)
-endif(BUILD_TEST_MODULE)
+# 本项目必须使用支持 -fsycl 的编译器；GCC/普通 c++ 会在这里提前失败。
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag("-fsycl" BATCHEDGEMM_HAS_FSYCL)
+if(NOT BATCHEDGEMM_HAS_FSYCL)
+  message(FATAL_ERROR
+    "当前 C++ 编译器不支持 -fsycl: ${CMAKE_CXX_COMPILER}\n"
+    "请清空 build 目录后使用 icpx 重新配置，例如：\n"
+    "  cmake -S . -B build -DCMAKE_CXX_COMPILER=$(command -v icpx)"
+  )
+endif()
 
+# 源码里使用 if constexpr 等 C++17 特性。
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# 单配置生成器未指定构建类型时，默认使用 Release。
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# 所有可执行文件统一输出到 build/bin，方便运行。
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
+# 指定 NVIDIA 后端生成的 GPU 架构；RTX 3060 对应 sm_86。
+set(BATCHEDGEMM_CUDA_ARCH "sm_86" CACHE STRING "NVIDIA GPU architecture, for example sm_80, sm_86, sm_89 or sm_90")
+
+# 可选：指定与 icpx 兼容的 CUDA Toolkit 根目录；留空则使用 PATH 中的 CUDA。
+set(BATCHEDGEMM_CUDA_ROOT "" CACHE PATH "CUDA Toolkit root used by icpx and CMake")
+if(BATCHEDGEMM_CUDA_ROOT)
+  set(CUDAToolkit_ROOT "${BATCHEDGEMM_CUDA_ROOT}" CACHE PATH "CUDA Toolkit root" FORCE)
+endif()
+
+# 全局启用 SYCL CUDA 后端，并把架构参数传给 nvptx64-nvidia-cuda 后端。
+set(BATCHEDGEMM_SYCL_FLAGS
+  "-fsycl -fsycl-targets=nvptx64-nvidia-cuda -Xsycl-target-backend=nvptx64-nvidia-cuda --cuda-gpu-arch=${BATCHEDGEMM_CUDA_ARCH}"
+)
+if(BATCHEDGEMM_CUDA_ROOT)
+  set(BATCHEDGEMM_SYCL_FLAGS "${BATCHEDGEMM_SYCL_FLAGS} --cuda-path=${BATCHEDGEMM_CUDA_ROOT}")
+endif()
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${BATCHEDGEMM_SYCL_FLAGS}")
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${BATCHEDGEMM_SYCL_FLAGS}")
+
+# 项目依赖 CUDA Runtime 和 cuBLAS；源码没有使用 cuDNN。
+find_package(CUDAToolkit REQUIRED)
+if(CUDAToolkit_VERSION VERSION_GREATER_EQUAL 13)
+  message(WARNING
+    "检测到 CUDA Toolkit ${CUDAToolkit_VERSION}。icpx 2024.2 调用 CUDA 13 的 fatbinary "
+    "可能出现 Unknown option '-image'。建议安装 CUDA 12.x，并通过 "
+    "-DBATCHEDGEMM_CUDA_ROOT=/path/to/cuda-12.x 指定。"
+  )
+endif()
+
+# 所有目标共享的 host 侧工具源码。
+set(BATCHEDGEMM_COMMON_SOURCES
+  "${CMAKE_SOURCE_DIR}/ops/common.cpp"
+  "${CMAKE_SOURCE_DIR}/ops/cublasGemmStridedBatched.cpp"
+  "${CMAKE_SOURCE_DIR}/cuda/cuda_run.cpp"
+)
+
+# 创建本项目的可执行文件，并统一附加头文件和 CUDA 链接设置。
+function(add_batchedgemm_executable target)
+  add_executable("${target}" ${ARGN} ${BATCHEDGEMM_COMMON_SOURCES})
+
+  target_include_directories("${target}" PRIVATE
+    "${CMAKE_SOURCE_DIR}/include"
+    "${CMAKE_SOURCE_DIR}/tool"
+    "${CUDAToolkit_INCLUDE_DIRS}"
+  )
+
+  target_link_libraries("${target}" PRIVATE
+    CUDA::cudart
+    CUDA::cublas
+  )
+endfunction()
+
+# 各子目录只负责声明自己的可执行目标。
 add_subdirectory(autotune)
 add_subdirectory(tests/correctness)
 add_subdirectory(tests/generate_config)
 add_subdirectory(tests/performance)
-
-# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
-execute_process(COMMAND cp ../tools/cpplint/pre-commit ../.git/hooks)

@@ -55,25 +55,25 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
     if (q.M == 32 && q.N == 32 && q.K == 64) {
         autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench, best);
         autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench, best);
-    } else if (q.M == 32 && q.N == 32 && q.K == 128) {
-        autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench, best);
-    } else if (q.M == 64 && q.N == 64 && q.K == 64) {
-        autotune_config_list<1>(model1_M64N64K64{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M64N64K64{}, q, A, B, C, bench, best);
-    } else if (q.M == 64 && q.N == 64 && q.K == 128) {
-        autotune_config_list<1>(model1_M64N64K128{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M64N64K128{}, q, A, B, C, bench, best);
-    } else if (q.M == 128 && q.N == 128 && q.K == 64) {
-        autotune_config_list<1>(model1_M128N128K64{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M128N128K64{}, q, A, B, C, bench, best);
-    } else if (q.M == 128 && q.N == 128 && q.K == 128) {
-        autotune_config_list<1>(model1_M128N128K128{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M128N128K128{}, q, A, B, C, bench, best);
-    } else if (q.M == 256 && q.N == 256 && q.K == 64) {
-        autotune_config_list<3>(model3_M256N256K64{}, q, A, B, C, bench, best);
-    } else if (q.M == 256 && q.N == 256 && q.K == 128) {
-        autotune_config_list<3>(model3_M256N256K128{}, q, A, B, C, bench, best);
+    // } else if (q.M == 32 && q.N == 32 && q.K == 128) {
+    //     autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench, best);
+    //     autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench, best);
+    // } else if (q.M == 64 && q.N == 64 && q.K == 64) {
+    //     autotune_config_list<1>(model1_M64N64K64{}, q, A, B, C, bench, best);
+    //     autotune_config_list<2>(model2_M64N64K64{}, q, A, B, C, bench, best);
+    // } else if (q.M == 64 && q.N == 64 && q.K == 128) {
+    //     autotune_config_list<1>(model1_M64N64K128{}, q, A, B, C, bench, best);
+    //     autotune_config_list<2>(model2_M64N64K128{}, q, A, B, C, bench, best);
+    // } else if (q.M == 128 && q.N == 128 && q.K == 64) {
+    //     autotune_config_list<1>(model1_M128N128K64{}, q, A, B, C, bench, best);
+    //     autotune_config_list<2>(model2_M128N128K64{}, q, A, B, C, bench, best);
+    // } else if (q.M == 128 && q.N == 128 && q.K == 128) {
+    //     autotune_config_list<1>(model1_M128N128K128{}, q, A, B, C, bench, best);
+    //     autotune_config_list<2>(model2_M128N128K128{}, q, A, B, C, bench, best);
+    // } else if (q.M == 256 && q.N == 256 && q.K == 64) {
+    //     autotune_config_list<3>(model3_M256N256K64{}, q, A, B, C, bench, best);
+    // } else if (q.M == 256 && q.N == 256 && q.K == 128) {
+    //     autotune_config_list<3>(model3_M256N256K128{}, q, A, B, C, bench, best);
     } else {
         std::cout << "No config list for [M N K] = [" << q.M << " " << q.N
                   << " " << q.K << "]" << std::endl;
@@ -83,9 +83,9 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 } // namespace
 
 int main() {
-    Question q = {128, 128, 64, 100};
+    Question q = {32, 32, 64, 100};
 
-    for (int i = 500; i <= 1000; i += 100) {
+    for (int i = 100; i <= 1500; i += 100) {
         int M = q.M;
         int N = q.N;
         int K = q.K;

@@ -7,7 +7,10 @@
 #include "nanobench.h"
 
 #include <fstream>
+#include <iomanip>
+#include <iostream>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,14 +18,19 @@ namespace {
 
 struct BestConfigResult {
     std::string name;
+    int model = 0;
     double elapsed = std::numeric_limits<double>::max();
+    double percent_of_cuda = 0.0;
 };
+
+using ConfigPercentages = std::map<std::string, std::vector<double>>;
 
 template <int MODEL, typename... Cs>
 void autotune_config_list(ConfigList<Cs...>, Question q, std::vector<float> &A,
                           std::vector<float> &B, std::vector<float> &C,
                           ankerl::nanobench::Bench &bench,
-                          BestConfigResult &best) {
+                          double cuda_time, BestConfigResult &best,
+                          ConfigPercentages &config_percentages) {
     ::sycl::queue queue{::sycl::gpu_selector_v};
     sycl::buffer<float> buf_A = memcpy_h2d<float>(
         queue, reinterpret_cast<float *>(A.data()), A.size(), 0);
@@ -40,9 +48,16 @@ void autotune_config_list(ConfigList<Cs...>, Question q, std::vector<float> &A,
 
             double elapsed = bench.results().back().median(
                 ankerl::nanobench::Result::Measure::elapsed);
+            double percent_of_cuda = cuda_time / elapsed * 100.0;
+            std::string result_name =
+                "model" + std::to_string(MODEL) + " " + config_name;
+            config_percentages[result_name].push_back(percent_of_cuda);
+
             if (elapsed < best.elapsed) {
                 best.elapsed = elapsed;
                 best.name = config_name;
+                best.model = MODEL;
+                best.percent_of_cuda = percent_of_cuda;
             }
         }(),
         ...);
@@ -51,10 +66,13 @@ void autotune_config_list(ConfigList<Cs...>, Question q, std::vector<float> &A,
 void autotune_sycl_fp32(Question q, std::vector<float> &A,
                         std::vector<float> &B, std::vector<float> &C,
                         ankerl::nanobench::Bench &bench,
-                        BestConfigResult &best) {
+                        double cuda_time, BestConfigResult &best,
+                        ConfigPercentages &config_percentages) {
     if (q.M == 32 && q.N == 32 && q.K == 64) {
-        autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench, best);
-        autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench, best);
+        autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
     // } else if (q.M == 32 && q.N == 32 && q.K == 128) {
     //     autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench, best);
     //     autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench, best);
@@ -84,6 +102,7 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 
 int main() {
     Question q = {32, 32, 64, 100};
+    ConfigPercentages config_percentages;
 
     for (int i = 100; i <= 1500; i += 100) {
         int M = q.M;
@@ -111,8 +130,6 @@ int main() {
         float alpha = 1.0f;
         float beta = 0.0f;
 
-        std::ofstream logFile("benchmark_results.log", std::ios::app);
-
         std::string title = "autotune fp32 [B M N K] = [" +
                             std::to_string(batchCount) + " " +
                             std::to_string(M) + " " + std::to_string(N) + " " +
@@ -127,7 +144,7 @@ int main() {
             .epochs(10)
             .relative(true)
             .epochIterations(100)
-            .output(&logFile);
+            .output(nullptr);
         b.performanceCounters(true);
 
         cublasHandle_t cublasHandle;
@@ -163,7 +180,8 @@ int main() {
             ankerl::nanobench::Result::Measure::elapsed);
 
         BestConfigResult best;
-        autotune_sycl_fp32(q, A, B, C, b, best);
+        autotune_sycl_fp32(q, A, B, C, b, cuda_time, best,
+                           config_percentages);
 
         if (best.name.empty()) {
             std::cout << "No SYCL config found for [B M N K] = [" << batchCount
@@ -171,15 +189,21 @@ int main() {
             continue;
         }
 
-        double percent_of_cuda = cuda_time / best.elapsed * 100.0;
-
-        std::cout << "Case [B M N K] = [" << batchCount << " " << M << " "
-                  << N << " " << K << "]" << std::endl;
-        std::cout << "CUDA time: " << cuda_time << " s" << std::endl;
-        std::cout << "Best config: " << best.name << std::endl;
-        std::cout << "Best config time: " << best.elapsed << " s" << std::endl;
-        std::cout << "Performance vs CUDA: " << percent_of_cuda << "%"
+        std::cout << std::fixed << std::setprecision(2)
+                  << "[B M N K] = [" << batchCount << " " << M << " " << N
+                  << " " << K << "] best: model" << best.model << " "
+                  << best.name << " | " << best.percent_of_cuda << "%"
                   << std::endl;
+    }
+
+    std::ofstream logFile("benchmark_results.log");
+    logFile << std::fixed << std::setprecision(2);
+    for (const auto &[config_name, percentages] : config_percentages) {
+        logFile << config_name;
+        for (double percentage : percentages) {
+            logFile << " " << percentage << "%";
+        }
+        logFile << '\n';
     }
 
     return 0;

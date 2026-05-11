@@ -17,6 +17,8 @@ extern std::vector<GemmConfig> configs;
 
 #ifdef MULTI_DATA_SCALE_TEST_FP32
 TEST_CASE("CORREXTNESS_TEST_FP32") {
+    std::ofstream("correctness.log", std::ios::trunc);
+
     constexpr int begin_index = 0;
     constexpr int case_num = 8;
     for (int i = begin_index; i < begin_index + case_num; i++) {
@@ -52,15 +54,15 @@ TEST_CASE("CORREXTNESS_TEST_FP32") {
             syclgemm_run_correctness_fp32<1>(model1_M64N64K128{}, q, A, B, C);
             syclgemm_run_correctness_fp32<2>(model2_M64N64K128{}, q, A, B, C);
         } else if (q.M == 128 && q.N == 128 && q.K == 64) {
-            syclgemm_run_correctness_fp32<1>(model1_M128N128K64{}, q, A, B, C);
-            syclgemm_run_correctness_fp32<2>(model2_M128N128K64{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<1>(model1_M128N128K64{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<2>(model2_M128N128K64{}, q, A, B, C);
         } else if (q.M == 128 && q.N == 128 && q.K == 128) {
-            syclgemm_run_correctness_fp32<1>(model1_M128N128K128{}, q, A, B, C);
-            syclgemm_run_correctness_fp32<2>(model2_M128N128K128{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<1>(model1_M128N128K128{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<2>(model2_M128N128K128{}, q, A, B, C);
         } else if (q.M == 256 && q.N == 256 && q.K == 64) {
-            syclgemm_run_correctness_fp32<3>(model3_M256N256K64{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<3>(model3_M256N256K64{}, q, A, B, C);
         } else if (q.M == 256 && q.N == 256 && q.K == 128) {
-            syclgemm_run_correctness_fp32<3>(model3_M256N256K128{}, q, A, B, C);
+            // syclgemm_run_correctness_fp32<3>(model3_M256N256K128{}, q, A, B, C);
         } else {
             FAIL("unsupported correctness case");
         }

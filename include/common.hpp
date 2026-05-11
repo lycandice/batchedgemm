@@ -147,7 +147,7 @@ void memcpy_d2h(::sycl::queue &q, ::sycl::buffer<T> &buf, T *host_ptr,
 }
 
 bool check_correctness(const std::vector<float> &out,
-                       const std::vector<float> &ref, float atol = 1000,
+                       const std::vector<float> &ref, float atol = 100,
                        float rtol = 1e-1f);
 
 #include <cxxabi.h>

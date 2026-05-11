@@ -14,6 +14,79 @@
 #include <string>
 #include <vector>
 
+// Define the shapes to compile for autotune. Undefined shapes are not
+// instantiated, which keeps compile time lower while tuning one shape.
+// #define AUTOTUNE_FP32_M32N32K64
+#define AUTOTUNE_FP32_M32N32K128
+// #define AUTOTUNE_FP32_M64N64K64
+// #define AUTOTUNE_FP32_M64N64K128
+// #define AUTOTUNE_FP32_M128N128K64
+// #define AUTOTUNE_FP32_M128N128K128
+// #define AUTOTUNE_FP32_M256N256K64
+// #define AUTOTUNE_FP32_M256N256K128
+
+#ifdef AUTOTUNE_FP32_M32N32K64
+#define AUTOTUNE_FP32_M32N32K64_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M32N32K64_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M32N32K128
+#define AUTOTUNE_FP32_M32N32K128_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M32N32K128_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M64N64K64
+#define AUTOTUNE_FP32_M64N64K64_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M64N64K64_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M64N64K128
+#define AUTOTUNE_FP32_M64N64K128_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M64N64K128_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M128N128K64
+#define AUTOTUNE_FP32_M128N128K64_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M128N128K64_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M128N128K128
+#define AUTOTUNE_FP32_M128N128K128_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M128N128K128_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M256N256K64
+#define AUTOTUNE_FP32_M256N256K64_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M256N256K64_ENABLED 0
+#endif
+
+#ifdef AUTOTUNE_FP32_M256N256K128
+#define AUTOTUNE_FP32_M256N256K128_ENABLED 1
+#else
+#define AUTOTUNE_FP32_M256N256K128_ENABLED 0
+#endif
+
+#define AUTOTUNE_FP32_ENABLED_SHAPE_COUNT                                      \
+    (AUTOTUNE_FP32_M32N32K64_ENABLED +                                        \
+     AUTOTUNE_FP32_M32N32K128_ENABLED +                                       \
+     AUTOTUNE_FP32_M64N64K64_ENABLED +                                        \
+     AUTOTUNE_FP32_M64N64K128_ENABLED +                                       \
+     AUTOTUNE_FP32_M128N128K64_ENABLED +                                      \
+     AUTOTUNE_FP32_M128N128K128_ENABLED +                                     \
+     AUTOTUNE_FP32_M256N256K64_ENABLED +                                      \
+     AUTOTUNE_FP32_M256N256K128_ENABLED)
+
+#if AUTOTUNE_FP32_ENABLED_SHAPE_COUNT != 1
+#error "Define exactly one AUTOTUNE_FP32_MxNxK macro in autotune_fp32.cpp"
+#endif
+
 namespace {
 
 struct BestConfigResult {
@@ -68,31 +141,85 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
                         ankerl::nanobench::Bench &bench,
                         double cuda_time, BestConfigResult &best,
                         ConfigPercentages &config_percentages) {
+    bool found = false;
+
+#ifdef AUTOTUNE_FP32_M32N32K64
     if (q.M == 32 && q.N == 32 && q.K == 64) {
+        found = true;
         autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
         autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
-    // } else if (q.M == 32 && q.N == 32 && q.K == 128) {
-    //     autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench, best);
-    //     autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench, best);
-    // } else if (q.M == 64 && q.N == 64 && q.K == 64) {
-    //     autotune_config_list<1>(model1_M64N64K64{}, q, A, B, C, bench, best);
-    //     autotune_config_list<2>(model2_M64N64K64{}, q, A, B, C, bench, best);
-    // } else if (q.M == 64 && q.N == 64 && q.K == 128) {
-    //     autotune_config_list<1>(model1_M64N64K128{}, q, A, B, C, bench, best);
-    //     autotune_config_list<2>(model2_M64N64K128{}, q, A, B, C, bench, best);
-    // } else if (q.M == 128 && q.N == 128 && q.K == 64) {
-    //     autotune_config_list<1>(model1_M128N128K64{}, q, A, B, C, bench, best);
-    //     autotune_config_list<2>(model2_M128N128K64{}, q, A, B, C, bench, best);
-    // } else if (q.M == 128 && q.N == 128 && q.K == 128) {
-    //     autotune_config_list<1>(model1_M128N128K128{}, q, A, B, C, bench, best);
-    //     autotune_config_list<2>(model2_M128N128K128{}, q, A, B, C, bench, best);
-    // } else if (q.M == 256 && q.N == 256 && q.K == 64) {
-    //     autotune_config_list<3>(model3_M256N256K64{}, q, A, B, C, bench, best);
-    // } else if (q.M == 256 && q.N == 256 && q.K == 128) {
-    //     autotune_config_list<3>(model3_M256N256K128{}, q, A, B, C, bench, best);
-    } else {
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M32N32K128
+    if (q.M == 32 && q.N == 32 && q.K == 128) {
+        found = true;
+        autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M64N64K64
+    if (q.M == 64 && q.N == 64 && q.K == 64) {
+        found = true;
+        autotune_config_list<1>(model1_M64N64K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M64N64K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M64N64K128
+    if (q.M == 64 && q.N == 64 && q.K == 128) {
+        found = true;
+        autotune_config_list<1>(model1_M64N64K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M64N64K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M128N128K64
+    if (q.M == 128 && q.N == 128 && q.K == 64) {
+        found = true;
+        autotune_config_list<1>(model1_M128N128K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M128N128K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M128N128K128
+    if (q.M == 128 && q.N == 128 && q.K == 128) {
+        found = true;
+        autotune_config_list<1>(model1_M128N128K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+        autotune_config_list<2>(model2_M128N128K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M256N256K64
+    if (q.M == 256 && q.N == 256 && q.K == 64) {
+        found = true;
+        autotune_config_list<3>(model3_M256N256K64{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+#ifdef AUTOTUNE_FP32_M256N256K128
+    if (q.M == 256 && q.N == 256 && q.K == 128) {
+        found = true;
+        autotune_config_list<3>(model3_M256N256K128{}, q, A, B, C, bench,
+                                cuda_time, best, config_percentages);
+    }
+#endif
+
+    if (!found) {
         std::cout << "No config list for [M N K] = [" << q.M << " " << q.N
                   << " " << q.K << "]" << std::endl;
     }
@@ -101,7 +228,23 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 } // namespace
 
 int main() {
+#ifdef AUTOTUNE_FP32_M32N32K64
     Question q = {32, 32, 64, 100};
+#elif defined(AUTOTUNE_FP32_M32N32K128)
+    Question q = {32, 32, 128, 100};
+#elif defined(AUTOTUNE_FP32_M64N64K64)
+    Question q = {64, 64, 64, 100};
+#elif defined(AUTOTUNE_FP32_M64N64K128)
+    Question q = {64, 64, 128, 100};
+#elif defined(AUTOTUNE_FP32_M128N128K64)
+    Question q = {128, 128, 64, 100};
+#elif defined(AUTOTUNE_FP32_M128N128K128)
+    Question q = {128, 128, 128, 100};
+#elif defined(AUTOTUNE_FP32_M256N256K64)
+    Question q = {256, 256, 64, 100};
+#elif defined(AUTOTUNE_FP32_M256N256K128)
+    Question q = {256, 256, 128, 100};
+#endif
     ConfigPercentages config_percentages;
 
     for (int i = 100; i <= 1500; i += 100) {

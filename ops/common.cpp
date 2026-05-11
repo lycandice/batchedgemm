@@ -10,7 +10,7 @@ void random_vector(std::vector<half>& v, float low, float high) {
 }
 
 void random_vector(std::vector<float> &v, float low, float high) {
-    static std::mt19937 gen(33); // 固定种子，方便复现
+    static std::mt19937 gen(1289); // 固定种子，方便复现
     std::uniform_real_distribution<float> dist(low, high);
     for (auto &x : v) {
         x = dist(gen);

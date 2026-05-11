@@ -5,6 +5,9 @@
 #include "cublasGemmStridedBatched_fp32.hpp"
 #include "nanobench.h"
 #include "cuda_run.hpp"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
 #include <stdexcept>
 #define MODEL3
 
@@ -98,6 +101,64 @@ void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
     queue->wait();
 }
 
+inline const char *model_name(int model) {
+    switch (model) {
+    case 1:
+        return "model1";
+    case 2:
+        return "model2";
+    case 3:
+        return "model3";
+    default:
+        return "unknown_model";
+    }
+}
+
+inline void write_correctness_log(const std::string &config_name,
+                                  const char *model,
+                                  const std::vector<float> &cuda_data,
+                                  const std::vector<float> &sycl_data) {
+    std::ofstream fout("correctness.log", std::ios::app);
+    if (!fout) {
+        throw std::runtime_error("cannot open correctness.log");
+    }
+
+    const size_t print_num =
+        std::min<size_t>(8, std::min(cuda_data.size(), sycl_data.size()));
+
+    float max_abs_diff = 0.0f;
+    float max_rel_diff = 0.0f;
+    for (size_t i = 0; i < cuda_data.size() && i < sycl_data.size(); ++i) {
+        float abs_diff = std::abs(sycl_data[i] - cuda_data[i]);
+        float rel_diff = abs_diff / std::max(std::abs(cuda_data[i]), 1.0f);
+        max_abs_diff = std::max(max_abs_diff, abs_diff);
+        max_rel_diff = std::max(max_rel_diff, rel_diff);
+    }
+
+    fout << std::setprecision(9);
+    fout << "config: " << config_name << ", model: " << model << '\n';
+    fout << "cuda:";
+    for (size_t i = 0; i < print_num; ++i) {
+        fout << ' ' << cuda_data[i];
+    }
+    fout << '\n';
+
+    fout << "sycl:";
+    for (size_t i = 0; i < print_num; ++i) {
+        fout << ' ' << sycl_data[i];
+    }
+    fout << '\n';
+
+    fout << "diff:";
+    for (size_t i = 0; i < print_num; ++i) {
+        fout << ' ' << sycl_data[i] - cuda_data[i];
+    }
+    fout << '\n';
+
+    fout << "max_abs_diff: " << max_abs_diff
+         << ", max_rel_diff: " << max_rel_diff << "\n\n";
+}
+
 template <int MODEL, typename... Cs>
 void syclgemm_run_correctness_fp32(ConfigList<Cs...>, Question q,
                                    std::vector<float> A, std::vector<float> B,
@@ -157,10 +218,14 @@ void syclgemm_run_correctness_fp32(ConfigList<Cs...>, Question q,
         std::vector<float> actual_C(C.size());
         memcpy_d2h(queue, buf_C, actual_C.data(), actual_C.size(), 0);
 
+        std::string config_name = demangle(typeid(Cs).name());
+        write_correctness_log(config_name, model_name(MODEL), expected_C,
+                              actual_C);
+
         bool ok = check_correctness(actual_C, expected_C);
 
-        std::cout << demangle(typeid(Cs).name())  << " : "
-                  << (ok ? "PASS" : "FAIL") << std::endl;
+        std::cout << config_name << " : " << (ok ? "PASS" : "FAIL")
+                  << std::endl;
 
         return ok;
     }() && ...);

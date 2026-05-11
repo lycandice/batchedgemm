@@ -12,7 +12,8 @@ constexpr int DEFAULT_MODEL = 1;
 constexpr int DEFAULT_M = 128;
 constexpr int DEFAULT_N = 128;
 constexpr int DEFAULT_K = 128;
-constexpr const char *DEFAULT_LEVEL = "detail";
+constexpr int DEFAULT_THREADS = 128;
+constexpr const char *DEFAULT_LEVEL = "brief";
 
 std::string make_model_name(std::string head, int M, int N, int K) {
     std::ostringstream oss;
@@ -78,13 +79,13 @@ int pick_brief_m_len(int num) {
     return num;
 }
 
-int pick_load_fetch_size(int dim_a, int dim_b) {
+int pick_load_fetch_size(int dim_a, int dim_b, int threads) {
     int elements = dim_a * dim_b;
-    if (elements % 256 != 0) {
+    if (elements % threads != 0) {
         return 0;
     }
 
-    int per_thread = elements / 256;
+    int per_thread = elements / threads;
     for (int fetch : {4, 2, 1}) {
         if (per_thread % fetch != 0) {
             continue;
@@ -166,7 +167,8 @@ void append_configs_by_mlen_model3(std::vector<std::string> &res, int tm,
 std::vector<std::string> generate_config_model12_fp32(int M, int N, int K,
                                                       bool full_k,
                                                       int memory_bytes_per_ab,
-                                                      bool brief) {
+                                                      bool brief,
+                                                      int threads) {
     std::vector<std::string> res;
     auto m_tile_values = collect_pow2_divisors(M);
     auto n_tile_values = collect_pow2_divisors(N);
@@ -179,7 +181,7 @@ std::vector<std::string> generate_config_model12_fp32(int M, int N, int K,
                 if (!full_k && tk == K) {
                     continue;
                 }
-                if (tm * tk < 256 || tn * tk < 256) {
+                if (tm * tk < threads || tn * tk < threads) {
                     continue;
                 }
 
@@ -190,16 +192,16 @@ std::vector<std::string> generate_config_model12_fp32(int M, int N, int K,
                 }
 
                 int cal_area = tm * tn;
-                if (cal_area % 256 != 0) {
+                if (cal_area % threads != 0) {
                     continue;
                 }
-                int cal_num = cal_area / 256;
+                int cal_num = cal_area / threads;
                 if (cal_num == 0) {
                     continue;
                 }
 
-                int mload = pick_load_fetch_size(tm, tk);
-                int nload = pick_load_fetch_size(tn, tk);
+                int mload = pick_load_fetch_size(tm, tk, threads);
+                int nload = pick_load_fetch_size(tn, tk, threads);
                 if (mload == 0 || nload == 0) {
                     continue;
                 }
@@ -213,17 +215,19 @@ std::vector<std::string> generate_config_model12_fp32(int M, int N, int K,
 }
 
 std::vector<std::string> generate_config_model1_fp32(int M, int N, int K,
-                                                     bool brief) {
+                                                     bool brief,
+                                                     int threads) {
     constexpr int kDoubleBufferedFloatBytes = 2 * 4;
     return generate_config_model12_fp32(M, N, K, false,
-                                        kDoubleBufferedFloatBytes, brief);
+                                        kDoubleBufferedFloatBytes, brief,
+                                        threads);
 }
 
 std::vector<std::string> generate_config_model2_fp32(int M, int N, int K,
                                                      bool brief) {
     constexpr int kSingleBufferedFloatBytes = 4;
     return generate_config_model12_fp32(M, N, K, true,
-                                        kSingleBufferedFloatBytes, brief);
+                                        kSingleBufferedFloatBytes, brief, 256);
 }
 
 std::vector<std::string> generate_config_model3_fp32(int M, int N, int K,
@@ -267,8 +271,8 @@ std::vector<std::string> generate_config_model3_fp32(int M, int N, int K,
                             continue;
                         }
 
-                        int mload = pick_load_fetch_size(stm, stk);
-                        int nload = pick_load_fetch_size(stn, tk);
+                        int mload = pick_load_fetch_size(stm, stk, 256);
+                        int nload = pick_load_fetch_size(stn, tk, 256);
                         if (mload == 0 || nload == 0) {
                             continue;
                         }
@@ -285,13 +289,18 @@ std::vector<std::string> generate_config_model3_fp32(int M, int N, int K,
     return res;
 }
 
-void generate_configs_fp32(int M, int N, int K, int model, bool brief) {
-    std::string head = "model" + std::to_string(model) + "_fp32_";
+void generate_configs_fp32(int M, int N, int K, int model, bool brief,
+                           int threads) {
+    std::string head = "model" + std::to_string(model);
+    if (model == 1 && threads != 256) {
+        head += "_t" + std::to_string(threads);
+    }
+    head += "_fp32_";
     std::string model_name = make_model_name(head, M, N, K);
     std::ofstream fout("config.log");
     std::vector<std::string> configs;
     if (model == 1) {
-        configs = generate_config_model1_fp32(M, N, K, brief);
+        configs = generate_config_model1_fp32(M, N, K, brief, threads);
     } else if (model == 2) {
         configs = generate_config_model2_fp32(M, N, K, brief);
     } else if (model == 3) {
@@ -300,9 +309,11 @@ void generate_configs_fp32(int M, int N, int K, int model, bool brief) {
         std::cerr << "Unsupported model " << model << ", fallback to model "
                   << DEFAULT_MODEL << std::endl;
         model = DEFAULT_MODEL;
-        head = "model" + std::to_string(model) + "_fp32_";
+        threads = DEFAULT_THREADS;
+        head = "model" + std::to_string(model) + "_t" +
+               std::to_string(threads) + "_fp32_";
         model_name = make_model_name(head, M, N, K);
-        configs = generate_config_model1_fp32(M, N, K, brief);
+        configs = generate_config_model1_fp32(M, N, K, brief, threads);
     }
 
     const size_t PACK_SIZE = 200;
@@ -340,8 +351,9 @@ int main(int argc, char **argv) {
     int N = DEFAULT_N;
     int K = DEFAULT_K;
     int model = DEFAULT_MODEL;
+    int threads = DEFAULT_THREADS;
     std::string level = DEFAULT_LEVEL;
-    bool brief = false;
+    bool brief = true;
 
     if (argc >= 5) {
         M = std::stoi(argv[1]);
@@ -352,15 +364,16 @@ int main(int argc, char **argv) {
     if (argc >= 6) {
         level = argv[5];
     }
+    if (argc >= 7) {
+        threads = std::stoi(argv[6]);
+    }
 
-    if (level == "brief") {
-        brief = true;
-    } else if (level != "detail") {
-        std::cerr << "Unsupported level " << level << ", fallback to "
+    if (level != "brief") {
+        std::cerr << "Only brief config generation is supported, fallback to "
                   << DEFAULT_LEVEL << std::endl;
         level = DEFAULT_LEVEL;
     }
 
-    generate_configs_fp32(M, N, K, model, brief);
+    generate_configs_fp32(M, N, K, model, brief, threads);
     return 0;
 }

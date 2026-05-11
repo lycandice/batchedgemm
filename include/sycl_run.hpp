@@ -97,6 +97,10 @@ void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
         cublasGemmStridedBatched_fp32_model3<C>(
             queue, transa, transb, m, n, k, &alpha, &buf_A, lda, strideA,
             &buf_B, ldb, strideB, &beta, &buf_C, ldc, strideC, batchCount);
+    } else if constexpr (MODEL == 4) {
+        cublasGemmStridedBatched_fp32_db_t128<C>(
+            queue, m, n, k, transa, transb, &alpha, &buf_A, lda, strideA,
+            &buf_B, ldb, strideB, &beta, &buf_C, ldc, strideC, batchCount);
     }
     queue->wait();
 }
@@ -109,6 +113,8 @@ inline const char *model_name(int model) {
         return "model2";
     case 3:
         return "model3";
+    case 4:
+        return "db_t128";
     default:
         return "unknown_model";
     }

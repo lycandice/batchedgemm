@@ -16,8 +16,8 @@
 
 // Define the shapes to compile for autotune. Undefined shapes are not
 // instantiated, which keeps compile time lower while tuning one shape.
-// #define AUTOTUNE_FP32_M32N32K64
-#define AUTOTUNE_FP32_M32N32K128
+#define AUTOTUNE_FP32_M32N32K64
+// #define AUTOTUNE_FP32_M32N32K128
 // #define AUTOTUNE_FP32_M64N64K64
 // #define AUTOTUNE_FP32_M64N64K128
 // #define AUTOTUNE_FP32_M128N128K64
@@ -148,7 +148,9 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
         found = true;
         autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench,
+        // autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench,
+        //                         cuda_time, best, config_percentages);
+        autotune_config_list<4>(db_t128_M32N32K64{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
     }
 #endif
@@ -158,7 +160,9 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
         found = true;
         autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench,
+        // autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench,
+        //                         cuda_time, best, config_percentages);
+        autotune_config_list<4>(db_t128_M32N32K128{}, q, A, B, C, bench,
                                 cuda_time, best, config_percentages);
     }
 #endif

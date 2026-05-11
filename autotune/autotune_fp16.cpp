@@ -68,12 +68,12 @@ int main(){
         CUDA_CALL(cudaMemcpy(d_B, B.data(), sizeof(half) * B.size(), cudaMemcpyHostToDevice));
         CUDA_CALL(cudaMemcpy(d_C, C.data(), sizeof(half) * C.size(), cudaMemcpyHostToDevice));
 
-        b.run("cublasGemmStridedBatched_gpu_fp32", [&]() {
-            cublas_benchmark::cudagemm_half(cublasHandle, CUBLAS_OP_N, CUBLAS_OP_N,
-                                    M, N, K, &alpha, d_A, lda, strideA, d_B, ldb,
-                                    strideB, &beta, d_C, ldc, strideC, batchCount);
-            cudaDeviceSynchronize();
-        });
+        // b.run("cublasGemmStridedBatched_gpu_fp32", [&]() {
+        //     cublas_benchmark::cudagemm_half(cublasHandle, CUBLAS_OP_N, CUBLAS_OP_N,
+        //                             M, N, K, &alpha, d_A, lda, strideA, d_B, ldb,
+        //                             strideB, &beta, d_C, ldc, strideC, batchCount);
+        //     cudaDeviceSynchronize();
+        // });
 
         CUDA_CALL(cudaFree(d_A));
         CUDA_CALL(cudaFree(d_B));

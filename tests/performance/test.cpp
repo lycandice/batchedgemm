@@ -7,7 +7,7 @@ extern std::vector<std::vector<int>> configs;
 
 TEST_CASE("testing performance for fp32") {
     for (auto config : configs) {
-        for (int batchCount = 100; batchCount <= 1000; batchCount += 100) {
+        for (int batchCount = 1000; batchCount <= 1500; batchCount += 100) {
             // 1 初始化数据
             Question q(config[0], config[1], config[2], batchCount);
             int lda = q.M;
@@ -43,7 +43,7 @@ TEST_CASE("testing performance for fp32") {
                     .warmup(warmup)
                     .epochs(epochs)
                     .relative(true)
-                    .epochIterations(200)
+                    .epochIterations(100)
                     .output(&logFile); // 将输出重定向到日志文件;
                 b.performanceCounters(true);
 
@@ -78,15 +78,13 @@ TEST_CASE("testing performance for fp32") {
                 CUDA_CALL(cudaFree(d_C));
                 CUBLAS_CALL(cublasDestroy(cublasHandle));
 
-                // 4 sycl 侧运行
-                // sycl::queue queue{::sycl::gpu_selector_v};
-                // Entry *entry = find_entry(q.M, q.N, q.K, q.B);
-                // if(entry == nullptr){
-                //     printf("not support %d, %d, %d, %d", q.M, q.N, q.K, q.B);
-                // } else {
-                //     run_entry(&queue, *entry, q, A, B, C, b);
-                // }
+                double cuda_time = b.results().back().median(
+                    ankerl::nanobench::Result::Measure::elapsed);
 
+                // 4 sycl 侧运行：每个 case 只跑一个 bestconfig
+                if (!run_best_config(q, A, B, C, b, logFile, cuda_time)) {
+                    WARN("no bestconfig for this performance case");
+                }
             }
         }
     }

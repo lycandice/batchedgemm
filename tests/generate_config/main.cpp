@@ -188,9 +188,12 @@ int main(int argc, char **argv) {
     for (size_t p = 0; p < num_packs; ++p) {
         size_t begin = p * CONFIG_PACK_SIZE;
         size_t end = std::min(begin + CONFIG_PACK_SIZE, total);
+        std::string pack_name = config_name;
+        if (num_packs > 1) {
+            pack_name += "_pack" + std::to_string(p);
+        }
 
-        fout << "using " << config_name << "_pack" << p
-             << " = ConfigList<\n";
+        fout << "using " << pack_name << " = ConfigList<\n";
 
         for (size_t i = begin; i < end; ++i) {
             fout << configs[i] << (i + 1 == end ? "\n" : ",\n");

@@ -42,13 +42,13 @@ TEST_CASE("CORREXTNESS_TEST_FP32") {
         random_vector(C, 0, 10);
 
         if (q.M == 32 && q.N == 32 && q.K == 64) {
-            syclgemm_run_correctness_fp32<1>(model1_M32N32K64{}, q, A, B, C);
-            // syclgemm_run_correctness_fp32<2>(model2_M32N32K64{}, q, A, B, C);
-            syclgemm_run_correctness_fp32<4>(db_t128_M32N32K64{}, q, A, B, C);
+            syclgemm_run_correctness_fp32<1, 64>(db_t64_M32N32K64{}, q, A, B, C);
+            syclgemm_run_correctness_fp32<1, 128>(db_t128_M32N32K64{}, q, A, B, C);
+            syclgemm_run_correctness_fp32<1, 256>(db_t256_M32N32K64{}, q, A, B, C);
         } else if (q.M == 32 && q.N == 32 && q.K == 128) {
-            syclgemm_run_correctness_fp32<1>(model1_M32N32K128{}, q, A, B, C);
+            syclgemm_run_correctness_fp32<1, 256>(model1_M32N32K128{}, q, A, B, C);
             // syclgemm_run_correctness_fp32<2>(model2_M32N32K128{}, q, A, B, C);
-            syclgemm_run_correctness_fp32<4>(db_t128_M32N32K128{}, q, A, B, C);
+            syclgemm_run_correctness_fp32<1, 128>(db_t128_M32N32K128{}, q, A, B, C);
         } else if (q.M == 64 && q.N == 64 && q.K == 64) {
             // syclgemm_run_correctness_fp32<1>(model1_M64N64K64{}, q, A, B, C);
             // syclgemm_run_correctness_fp32<2>(model2_M64N64K64{}, q, A, B, C);

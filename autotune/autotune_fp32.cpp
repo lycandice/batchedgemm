@@ -91,14 +91,26 @@ namespace {
 
 struct BestConfigResult {
     std::string name;
+    std::string run_name;
     int model = 0;
+    int thread_num = 0;
     double elapsed = std::numeric_limits<double>::max();
     double percent_of_cuda = 0.0;
 };
 
 using ConfigPercentages = std::map<std::string, std::vector<double>>;
 
-template <int MODEL, typename... Cs>
+template <int MODEL, int THREAD_NUM>
+std::string run_name() {
+    if constexpr (MODEL == 1) {
+        return "db_t" + std::to_string(THREAD_NUM);
+    } else {
+        return "model" + std::to_string(MODEL) + "_t" +
+               std::to_string(THREAD_NUM);
+    }
+}
+
+template <int MODEL, int THREAD_NUM, typename... Cs>
 void autotune_config_list(ConfigList<Cs...>, Question q, std::vector<float> &A,
                           std::vector<float> &B, std::vector<float> &C,
                           ankerl::nanobench::Bench &bench,
@@ -115,21 +127,23 @@ void autotune_config_list(ConfigList<Cs...>, Question q, std::vector<float> &A,
             auto buf_C = memcpy_h2d<float>(queue, C.data(), C.size(), 0);
             std::string config_name = demangle(typeid(Cs).name());
             bench.run(config_name.c_str(), [&]() {
-                syclgemm_run_one_fp32<MODEL, Cs>(&queue, q, buf_A, buf_B,
-                                                 buf_C);
+                syclgemm_run_one_fp32<MODEL, THREAD_NUM, Cs>(
+                    &queue, q, buf_A, buf_B, buf_C);
             });
 
             double elapsed = bench.results().back().median(
                 ankerl::nanobench::Result::Measure::elapsed);
             double percent_of_cuda = cuda_time / elapsed * 100.0;
-            std::string result_name =
-                "model" + std::to_string(MODEL) + " " + config_name;
+            std::string current_run_name = run_name<MODEL, THREAD_NUM>();
+            std::string result_name = current_run_name + " " + config_name;
             config_percentages[result_name].push_back(percent_of_cuda);
 
             if (elapsed < best.elapsed) {
                 best.elapsed = elapsed;
                 best.name = config_name;
+                best.run_name = current_run_name;
                 best.model = MODEL;
+                best.thread_num = THREAD_NUM;
                 best.percent_of_cuda = percent_of_cuda;
             }
         }(),
@@ -146,80 +160,80 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 #ifdef AUTOTUNE_FP32_M32N32K64
     if (q.M == 32 && q.N == 32 && q.K == 64) {
         found = true;
-        autotune_config_list<1>(model1_M32N32K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
-        // autotune_config_list<2>(model2_M32N32K64{}, q, A, B, C, bench,
-        //                         cuda_time, best, config_percentages);
-        autotune_config_list<4>(db_t128_M32N32K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 64>(db_t64_M32N32K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<1, 128>(db_t128_M32N32K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(db_t256_M32N32K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M32N32K128
     if (q.M == 32 && q.N == 32 && q.K == 128) {
         found = true;
-        autotune_config_list<1>(model1_M32N32K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(model1_M32N32K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
         // autotune_config_list<2>(model2_M32N32K128{}, q, A, B, C, bench,
         //                         cuda_time, best, config_percentages);
-        autotune_config_list<4>(db_t128_M32N32K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 128>(db_t128_M32N32K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M64N64K64
     if (q.M == 64 && q.N == 64 && q.K == 64) {
         found = true;
-        autotune_config_list<1>(model1_M64N64K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M64N64K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(model1_M64N64K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<2, 256>(model2_M64N64K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M64N64K128
     if (q.M == 64 && q.N == 64 && q.K == 128) {
         found = true;
-        autotune_config_list<1>(model1_M64N64K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M64N64K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(model1_M64N64K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<2, 256>(model2_M64N64K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M128N128K64
     if (q.M == 128 && q.N == 128 && q.K == 64) {
         found = true;
-        autotune_config_list<1>(model1_M128N128K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M128N128K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(model1_M128N128K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<2, 256>(model2_M128N128K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M128N128K128
     if (q.M == 128 && q.N == 128 && q.K == 128) {
         found = true;
-        autotune_config_list<1>(model1_M128N128K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
-        autotune_config_list<2>(model2_M128N128K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<1, 256>(model1_M128N128K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
+        autotune_config_list<2, 256>(model2_M128N128K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M256N256K64
     if (q.M == 256 && q.N == 256 && q.K == 64) {
         found = true;
-        autotune_config_list<3>(model3_M256N256K64{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<3, 256>(model3_M256N256K64{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
 #ifdef AUTOTUNE_FP32_M256N256K128
     if (q.M == 256 && q.N == 256 && q.K == 128) {
         found = true;
-        autotune_config_list<3>(model3_M256N256K128{}, q, A, B, C, bench,
-                                cuda_time, best, config_percentages);
+        autotune_config_list<3, 256>(model3_M256N256K128{}, q, A, B, C, bench,
+                                     cuda_time, best, config_percentages);
     }
 #endif
 
@@ -338,7 +352,7 @@ int main() {
 
         std::cout << std::fixed << std::setprecision(2)
                   << "[B M N K] = [" << batchCount << " " << M << " " << N
-                  << " " << K << "] best: model" << best.model << " "
+                  << " " << K << "] best: " << best.run_name << " "
                   << best.name << " | " << best.percent_of_cuda << "%"
                   << std::endl;
     }

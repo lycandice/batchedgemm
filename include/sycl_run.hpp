@@ -50,22 +50,22 @@
 // }
 
 
-template<typename... Cs>
-void syclgemm_run_all(ConfigList<Cs...>, Question q,
-    std::vector<half> A, std::vector<half> B, std::vector<half> C,
-    ankerl::nanobench::Bench b){
-    half alpha = 1.0;
-    half beta = 0.0;
-    ::sycl::queue queue{::sycl::gpu_selector_v};
-    sycl::buffer<sycl::half> buf_A = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(A.data()), A.size(), 0);
-    sycl::buffer<sycl::half> buf_B = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(B.data()), B.size(), 0);
-    sycl::buffer<sycl::half> buf_C = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(C.data()), C.size(), 0);
-    (b.run(typeid(Cs).name(), [&](){
-        // syclgemm_run_one<Cs>(&queue, q, &alpha, &beta, buf_A, buf_B, buf_C);
-    }), ...);
-}
+// template<typename... Cs>
+// void syclgemm_run_all(ConfigList<Cs...>, Question q,
+//     std::vector<half> A, std::vector<half> B, std::vector<half> C,
+//     ankerl::nanobench::Bench b){
+//     half alpha = 1.0;
+//     half beta = 0.0;
+//     ::sycl::queue queue{::sycl::gpu_selector_v};
+//     sycl::buffer<sycl::half> buf_A = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(A.data()), A.size(), 0);
+//     sycl::buffer<sycl::half> buf_B = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(B.data()), B.size(), 0);
+//     sycl::buffer<sycl::half> buf_C = memcpy_h2d<sycl::half>(queue, reinterpret_cast<::sycl::half*>(C.data()), C.size(), 0);
+//     (b.run(typeid(Cs).name(), [&](){
+//         // syclgemm_run_one<Cs>(&queue, q, &alpha, &beta, buf_A, buf_B, buf_C);
+//     }), ...);
+// }
 
-template <int MODEL, typename C>
+template <int MODEL, int THREAD_NUM, typename C>
 void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
                            sycl::buffer<float> &buf_A,
                            sycl::buffer<float> &buf_B,
@@ -86,7 +86,7 @@ void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
     int ldc = m;
 
     if constexpr (MODEL == 1) {
-        cublasGemmStridedBatched_fp32_model1<C>(
+        cublasGemmStridedBatched_fp32_db<C, THREAD_NUM>(
             queue, m, n, k, transa, transb, &alpha, &buf_A, lda, strideA,
             &buf_B, ldb, strideB, &beta, &buf_C, ldc, strideC, batchCount);
     } else if constexpr (MODEL == 2) {
@@ -97,10 +97,8 @@ void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
         cublasGemmStridedBatched_fp32_model3<C>(
             queue, transa, transb, m, n, k, &alpha, &buf_A, lda, strideA,
             &buf_B, ldb, strideB, &beta, &buf_C, ldc, strideC, batchCount);
-    } else if constexpr (MODEL == 4) {
-        cublasGemmStridedBatched_fp32_db_t128<C>(
-            queue, m, n, k, transa, transb, &alpha, &buf_A, lda, strideA,
-            &buf_B, ldb, strideB, &beta, &buf_C, ldc, strideC, batchCount);
+    } else {
+        throw std::invalid_argument("Invalid MODEL number");
     }
     queue->wait();
 }
@@ -108,7 +106,7 @@ void syclgemm_run_one_fp32(sycl::queue *queue, Question q,
 inline const char *model_name(int model) {
     switch (model) {
     case 1:
-        return "model1";
+        return "db";
     case 2:
         return "model2";
     case 3:
@@ -165,7 +163,9 @@ inline void write_correctness_log(const std::string &config_name,
          << ", max_rel_diff: " << max_rel_diff << "\n\n";
 }
 
-template <int MODEL, typename... Cs>
+
+// 正确性测试
+template <int MODEL, int THREAD_NUM, typename... Cs>
 void syclgemm_run_correctness_fp32(ConfigList<Cs...>, Question q,
                                    std::vector<float> A, std::vector<float> B,
                                    std::vector<float> C) {
@@ -219,7 +219,7 @@ void syclgemm_run_correctness_fp32(ConfigList<Cs...>, Question q,
     bool ok_all = ([&]() -> bool {
         auto buf_C = memcpy_h2d<float>(queue, C.data(), C.size(), 0);
 
-        syclgemm_run_one_fp32<MODEL, Cs>(&queue, q, buf_A, buf_B, buf_C);
+        syclgemm_run_one_fp32<MODEL, THREAD_NUM, Cs>(&queue, q, buf_A, buf_B, buf_C);
 
         std::vector<float> actual_C(C.size());
         memcpy_d2h(queue, buf_C, actual_C.data(), actual_C.size(), 0);
@@ -241,7 +241,7 @@ void syclgemm_run_correctness_fp32(ConfigList<Cs...>, Question q,
     }
 }
 
-template <int MODEL, typename... Cs>
+template <int MODEL, int THREAD_NUM, typename... Cs>
 void syclgemm_run_benchmark_fp32(ConfigList<Cs...>, Question q,
                                  std::vector<float> &A,
                                  std::vector<float> &B,
@@ -258,7 +258,7 @@ void syclgemm_run_benchmark_fp32(ConfigList<Cs...>, Question q,
             auto buf_C = memcpy_h2d<float>(queue, C.data(), C.size(), 0);
             std::string name = demangle(typeid(Cs).name());
             b.run(name.c_str(), [&]() {
-                syclgemm_run_one_fp32<MODEL, Cs>(&queue, q, buf_A, buf_B,
+                syclgemm_run_one_fp32<MODEL, THREAD_NUM,  Cs>(&queue, q, buf_A, buf_B,
                                                  buf_C);
             });
         }(),

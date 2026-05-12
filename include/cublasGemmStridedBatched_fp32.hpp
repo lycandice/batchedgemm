@@ -272,9 +272,9 @@ void cublasGemmStridedBatched_fp32_model1(
     });
 }
 
-
-template <typename CONFIG>
-void cublasGemmStridedBatched_fp32_db_t128(
+// 双缓冲版本，线程数可变，一般为 64、128、256
+template <typename CONFIG, int THREAD_NUM>
+void cublasGemmStridedBatched_fp32_db(
     sycl::queue *queue, int m, int n, int k, blasOperation_t transa,
     blasOperation_t transb, const void *alpha, sycl::buffer<float> *A_buf,
     int lda, long long strideA, sycl::buffer<float> *B_buf, int ldb,
@@ -285,7 +285,7 @@ void cublasGemmStridedBatched_fp32_db_t128(
     constexpr int TILE_N = CONFIG::TILE_N;
     constexpr int TILE_K = CONFIG::TILE_K;
 
-    constexpr int CAL_NUM = TILE_M * TILE_N / 128;
+    constexpr int CAL_NUM = TILE_M * TILE_N / THREAD_NUM;
     constexpr int M_LEN = CONFIG::M_LEN;
     constexpr int N_LEN = CAL_NUM / M_LEN;
 
@@ -296,15 +296,15 @@ void cublasGemmStridedBatched_fp32_db_t128(
 
     constexpr int FACTOR = TILE_M / M_LEN;
 
-    constexpr int LOAD_LOOPS_M = TILE_M * TILE_K / 128 / M_LOAD_FETCH_SIZE;
-    constexpr int LOAD_LOOPS_N = TILE_N * TILE_K / 128 / N_LOAD_FETCH_SIZE;
+    constexpr int LOAD_LOOPS_M = TILE_M * TILE_K / THREAD_NUM / M_LOAD_FETCH_SIZE;
+    constexpr int LOAD_LOOPS_N = TILE_N * TILE_K / THREAD_NUM / N_LOAD_FETCH_SIZE;
     constexpr int STEP_M = TILE_K / LOAD_LOOPS_M;
     constexpr int STEP_N = TILE_N / LOAD_LOOPS_N;
     constexpr int STEP_M_T = TILE_M / LOAD_LOOPS_M;
     constexpr int STEP_N_T = TILE_K / LOAD_LOOPS_N;
 
-    sycl::range<3> local_range(1, 1, 128);
-    sycl::range<3> global_range(m / TILE_M, n / TILE_N, batchCount * 128);
+    sycl::range<3> local_range(1, 1, THREAD_NUM);
+    sycl::range<3> global_range(m / TILE_M, n / TILE_N, batchCount * THREAD_NUM);
 
     float alpha_t = 1.0f;
     float beta_t = 0.0f;

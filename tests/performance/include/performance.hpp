@@ -5,7 +5,20 @@
 #include "doctest.h"
 #include "nanobench.h"
 
-bool run_best_config(const Question &q, std::vector<float> &A,
-                     std::vector<float> &B, std::vector<float> &C,
-                     ankerl::nanobench::Bench &bench,
-                     std::ostream &log_stream, double cuda_time);
+#include <string>
+
+struct BestConfigRunResult {
+    int batch = 0;
+    int M = 0;
+    int N = 0;
+    int K = 0;
+    bool found = false;
+    std::string best_config;
+    double percent_of_cuda = 0.0;
+};
+
+BestConfigRunResult run_best_config(const Question &q, std::vector<float> &A,
+                                    std::vector<float> &B,
+                                    std::vector<float> &C,
+                                    ankerl::nanobench::Bench &bench,
+                                    double cuda_time);

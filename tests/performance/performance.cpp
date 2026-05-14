@@ -1,8 +1,6 @@
 #include "performance.hpp"
 #include "sycl_run.hpp"
 
-#include <iomanip>
-
 namespace {
 
 template <int MODEL, int THREAD_NUM, typename ConfigT>
@@ -24,24 +22,28 @@ void run_one_best_config(const Question &q, std::vector<float> &A,
 }
 
 template <int MODEL, int THREAD_NUM, typename ConfigT>
-bool run_and_log_best_config(const Question &q, std::vector<float> &A,
-                             std::vector<float> &B, std::vector<float> &C,
-                             ankerl::nanobench::Bench &bench,
-                             std::ostream &log_stream, double cuda_time,
-                             const char *run_name) {
+BestConfigRunResult run_and_record_best_config(const Question &q,
+                                               std::vector<float> &A,
+                                               std::vector<float> &B,
+                                               std::vector<float> &C,
+                                               ankerl::nanobench::Bench &bench,
+                                               double cuda_time,
+                                               const char *run_name,
+                                               const char *config_value) {
     run_one_best_config<MODEL, THREAD_NUM, ConfigT>(q, A, B, C, bench,
                                                    run_name);
 
     double sycl_time = bench.results().back().median(
         ankerl::nanobench::Result::Measure::elapsed);
-    double percent_of_cuda = cuda_time / sycl_time * 100.0;
-
-    log_stream << std::fixed << std::setprecision(2)
-               << "[B M N K] = [" << q.B << " " << q.M << " " << q.N << " "
-               << q.K << "] bestconfig: " << run_name
-               << " | sycl/cuda: " << percent_of_cuda << "%\n";
-
-    return true;
+    BestConfigRunResult result;
+    result.batch = q.B;
+    result.M = q.M;
+    result.N = q.N;
+    result.K = q.K;
+    result.found = true;
+    result.best_config = std::string(run_name) + " " + config_value;
+    result.percent_of_cuda = cuda_time / sycl_time * 100.0;
+    return result;
 }
 
 using BestConfig_M32N32K64 =
@@ -83,30 +85,31 @@ using BestConfig_M128N128K128 =
 
 } // namespace
 
-bool run_best_config(const Question &q, std::vector<float> &A,
-                     std::vector<float> &B, std::vector<float> &C,
-                     ankerl::nanobench::Bench &bench,
-                     std::ostream &log_stream, double cuda_time) {
+BestConfigRunResult run_best_config(const Question &q, std::vector<float> &A,
+                                    std::vector<float> &B,
+                                    std::vector<float> &C,
+                                    ankerl::nanobench::Bench &bench,
+                                    double cuda_time) {
     if (q.M == 32 && q.N == 32 && q.K == 64) {
         // 将 thread num 改为 64 / 128
-        return run_and_log_best_config<1, 32, BestConfig_M32N32K64>(
-            q, A, B, C, bench, log_stream, cuda_time,
-            "db_t32 BestConfig_M32N32K64");
+        return run_and_record_best_config<1, 32, BestConfig_M32N32K64>(
+            q, A, B, C, bench, cuda_time, "db_t32 BestConfig_M32N32K64",
+            "Config<32, 32, 16, 0, 0, 0, 4, 4, 4, 4, 4>");
     }
     else if (q.M == 32 && q.N == 32 && q.K == 128) {
-        return run_and_log_best_config<1, 64, BestConfig_M32N32K128>(
-            q, A, B, C, bench, log_stream, cuda_time,
-            "db_t64 BestConfig_M32N32K128");
+        return run_and_record_best_config<1, 64, BestConfig_M32N32K128>(
+            q, A, B, C, bench, cuda_time, "db_t64 BestConfig_M32N32K128",
+            "Config<32, 32, 16, 0, 0, 0, 4, 4, 4, 4, 4>");
     }
     else if (q.M == 64 && q.N == 64 && q.K == 64) {
-        return run_and_log_best_config<1, 128, BestConfig_M64N64K64>(
-            q, A, B, C, bench, log_stream, cuda_time,
-            "db_t128 BestConfig_M64N64K64");
+        return run_and_record_best_config<1, 128, BestConfig_M64N64K64>(
+            q, A, B, C, bench, cuda_time, "db_t128 BestConfig_M64N64K64",
+            "Config<64, 64, 16, 0, 0, 0, 4, 4, 4, 4, 4>");
     }
     else if (q.M == 64 && q.N == 64 && q.K == 128) {
-        return run_and_log_best_config<1, 128, BestConfig_M64N64K128>(
-            q, A, B, C, bench, log_stream, cuda_time,
-            "db_t128 BestConfig_M64N64K128");
+        return run_and_record_best_config<1, 128, BestConfig_M64N64K128>(
+            q, A, B, C, bench, cuda_time, "db_t128 BestConfig_M64N64K128",
+            "Config<64, 64, 16, 0, 0, 0, 8, 4, 4, 4, 4>");
     }
     // if (q.M == 128 && q.N == 128 && q.K == 64) {
     //     return run_and_log_best_config<2, 256, BestConfig_M128N128K64>(
@@ -119,7 +122,12 @@ bool run_best_config(const Question &q, std::vector<float> &A,
     //         "model2_t256 BestConfig_M128N128K128");
     // }
 
-    log_stream << "[B M N K] = [" << q.B << " " << q.M << " " << q.N << " "
-               << q.K << "] no bestconfig\n";
-    return false;
+    BestConfigRunResult result;
+    result.batch = q.B;
+    result.M = q.M;
+    result.N = q.N;
+    result.K = q.K;
+    result.found = false;
+    result.best_config = "no bestconfig";
+    return result;
 }

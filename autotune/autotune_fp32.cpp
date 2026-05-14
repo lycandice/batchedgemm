@@ -17,9 +17,9 @@
 // Define the shapes to compile for autotune. Undefined shapes are not
 // instantiated, which keeps compile time lower while tuning one shape.
 // #define AUTOTUNE_FP32_M32N32K64
-#define AUTOTUNE_FP32_M32N32K128
+// #define AUTOTUNE_FP32_M32N32K128
 // #define AUTOTUNE_FP32_M64N64K64
-// #define AUTOTUNE_FP32_M64N64K128
+#define AUTOTUNE_FP32_M64N64K128
 // #define AUTOTUNE_FP32_M128N128K64
 // #define AUTOTUNE_FP32_M128N128K128
 // #define AUTOTUNE_FP32_M256N256K64
@@ -188,9 +188,13 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 #ifdef AUTOTUNE_FP32_M64N64K64
     if (q.M == 64 && q.N == 64 && q.K == 64) {
         found = true;
-        autotune_config_list<1, 256>(model1_M64N64K64{}, q, A, B, C, bench,
+        // autotune_config_list<1, 32>(db_t32_M64N64K64{}, q, A, B, C, bench,
+        //                             cuda_time, best, config_percentages);
+        autotune_config_list<1, 64>(db_t64_M64N64K64{}, q, A, B, C, bench,
+                                    cuda_time, best, config_percentages);
+        autotune_config_list<1, 128>(db_t128_M64N64K64{}, q, A, B, C, bench,
                                      cuda_time, best, config_percentages);
-        autotune_config_list<2, 256>(model2_M64N64K64{}, q, A, B, C, bench,
+        autotune_config_list<1, 256>(db_t256_M64N64K64{}, q, A, B, C, bench,
                                      cuda_time, best, config_percentages);
     }
 #endif
@@ -198,9 +202,11 @@ void autotune_sycl_fp32(Question q, std::vector<float> &A,
 #ifdef AUTOTUNE_FP32_M64N64K128
     if (q.M == 64 && q.N == 64 && q.K == 128) {
         found = true;
-        autotune_config_list<1, 256>(model1_M64N64K128{}, q, A, B, C, bench,
+        autotune_config_list<1, 64>(db_t64_M64N64K128{}, q, A, B, C, bench,
+                                    cuda_time, best, config_percentages);
+        autotune_config_list<1, 128>(db_t128_M64N64K128{}, q, A, B, C, bench,
                                      cuda_time, best, config_percentages);
-        autotune_config_list<2, 256>(model2_M64N64K128{}, q, A, B, C, bench,
+        autotune_config_list<1, 256>(db_t256_M64N64K128{}, q, A, B, C, bench,
                                      cuda_time, best, config_percentages);
     }
 #endif
@@ -280,7 +286,7 @@ int main() {
         int ldc = M;
         long long strideA = M * K;
         long long strideB = K * N;
-        long long strideC = M * N;./bin
+        long long strideC = M * N;
 
         int sizeA = (batchCount - 1) * strideA + M * K;
         int sizeB = (batchCount - 1) * strideB + K * N;

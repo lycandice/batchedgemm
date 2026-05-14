@@ -44,7 +44,7 @@ TEST_CASE("testing performance for fp32") {
                     .epochs(epochs)
                     .relative(true)
                     .epochIterations(100)
-                    .output(&logFile); // 将输出重定向到日志文件;
+                    .output(nullptr); // 将输出重定向到日志文件;
                 b.performanceCounters(true);
 
                 // 3 cuda 侧运行

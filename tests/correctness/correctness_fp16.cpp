@@ -1,7 +1,7 @@
 #include "doctest.h"
 #include "test.hpp"
 #include "common.hpp"
-#include "config_candidate.hpp"
+#include "config_candidate_fp16.hpp"
 #include "sycl_run.hpp"
 
 extern std::vector<GemmConfig> configs;
@@ -42,39 +42,33 @@ TEST_CASE("CORRECTNESS_TEST_FP16") {
         random_vector(C, 0, 10);
 
         if (q.M == 32 && q.N == 32 && q.K == 64) {
-            syclgemm_run_correctness_fp16<1, 32>(db_t32_M32N32K64{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 64>(db_t64_M32N32K64{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 128>(db_t128_M32N32K64{}, q, A,
-                                                  B, C);
-            syclgemm_run_correctness_fp16<1, 256>(db_t256_M32N32K64{}, q, A,
-                                                  B, C);
+            syclgemm_run_correctness_fp16<1, 32>(db_t32_M32N32K64_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 64>(db_t64_M32N32K64_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 128>(db_t128_M32N32K64_fp16{},
+                                                  q, A, B, C);
         } else if (q.M == 32 && q.N == 32 && q.K == 128) {
-            syclgemm_run_correctness_fp16<1, 32>(db_t32_M32N32K128{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 64>(db_t64_M32N32K128{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 128>(db_t128_M32N32K128{}, q, A,
-                                                  B, C);
-            syclgemm_run_correctness_fp16<1, 256>(db_t256_M32N32K128{}, q, A,
-                                                  B, C);
+            syclgemm_run_correctness_fp16<1, 32>(db_t32_M32N32K128_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 64>(db_t64_M32N32K128_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 128>(db_t128_M32N32K128_fp16{},
+                                                  q, A, B, C);
         } else if (q.M == 64 && q.N == 64 && q.K == 64) {
-            syclgemm_run_correctness_fp16<1, 32>(db_t32_M64N64K64{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 64>(db_t64_M64N64K64{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 128>(db_t128_M64N64K64{}, q, A,
-                                                  B, C);
-            syclgemm_run_correctness_fp16<1, 256>(db_t256_M64N64K64{}, q, A,
-                                                  B, C);
+            syclgemm_run_correctness_fp16<1, 32>(db_t32_M64N64K64_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 64>(db_t64_M64N64K64_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 128>(db_t128_M64N64K64_fp16{},
+                                                  q, A, B, C);
         } else if (q.M == 64 && q.N == 64 && q.K == 128) {
-            syclgemm_run_correctness_fp16<1, 64>(db_t64_M64N64K128{}, q, A, B,
-                                                 C);
-            syclgemm_run_correctness_fp16<1, 128>(db_t128_M64N64K128{}, q, A,
-                                                  B, C);
-            syclgemm_run_correctness_fp16<1, 256>(db_t256_M64N64K128{}, q, A,
-                                                  B, C);
+            syclgemm_run_correctness_fp16<1, 32>(db_t32_M64N64K128_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 64>(db_t64_M64N64K128_fp16{}, q,
+                                                 A, B, C);
+            syclgemm_run_correctness_fp16<1, 128>(db_t128_M64N64K128_fp16{},
+                                                  q, A, B, C);
         } else {
             FAIL("unsupported fp16 correctness case");
         }

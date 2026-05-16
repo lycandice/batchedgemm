@@ -15,6 +15,7 @@ constexpr int DEFAULT_K = 64;
 constexpr int DEFAULT_THREADS = 256;
 constexpr int DOUBLE_BUFFER_MODEL = 1;
 constexpr int FLOAT_BYTES = 4;
+constexpr int HALF_BYTES = 2;
 constexpr int MAX_SHARED_MEMORY_KB = 64;
 constexpr int MIN_TILE_DIM = 8;
 constexpr size_t CONFIG_PACK_SIZE = 200;
@@ -149,6 +150,105 @@ std::vector<std::string> generate_config_db(int M, int N, int K,
     return configs;
 }
 
+std::vector<std::string> generate_config_db_fp16(int M, int N, int K,
+                                                 int THREAD_NUM) {
+    std::vector<std::string> configs;
+
+    auto format_config = [](int tm, int tn, int tk, int mlen, int mload,
+                            int nload, int mcal, int ncal) {
+        std::ostringstream oss;
+        oss << "    Config<" << tm << "," << tn << "," << tk << ","
+            << "0,0,0," << mlen << "," << mload << "," << nload << ","
+            << mcal << "," << ncal << ">";
+        return oss.str();
+    };
+
+    auto pick_fetch_size = [](int len) {
+        for (int fetch : {8, 4, 2, 1}) {
+            if (len % fetch == 0) {
+                return fetch;
+            }
+        }
+        return 0;
+    };
+
+    auto pick_load_fetch_size = [&](int dim_a, int dim_b) {
+        int elements = dim_a * dim_b;
+        for (int fetch : {8, 4, 2}) {
+            int work_per_loop = THREAD_NUM * fetch;
+            if (elements % work_per_loop != 0) {
+                continue;
+            }
+
+            int loops = elements / work_per_loop;
+            if (loops > 0 && dim_a % loops == 0 && dim_b % loops == 0) {
+                return fetch;
+            }
+        }
+        return 0;
+    };
+
+    auto collect_pow2_divisors = [](int value, int begin) {
+        std::vector<int> values;
+        for (int i = begin; i <= value; i *= 2) {
+            if (value % i == 0) {
+                values.push_back(i);
+            }
+        }
+        return values;
+    };
+
+    int tm = M;
+    int tn = N;
+    auto k_tile_values = collect_pow2_divisors(K, MIN_TILE_DIM);
+
+    int cal_area = tm * tn;
+    int cal_num = cal_area / THREAD_NUM;
+    if (cal_area % THREAD_NUM != 0 || cal_num == 0) {
+        return configs;
+    }
+
+    for (int tk : k_tile_values) {
+        // 双缓冲版本只枚举分块 K；完整 K 留给非双缓冲模型。
+        if (tk == K) {
+            continue;
+        }
+
+        if (tm * tk < THREAD_NUM || tn * tk < THREAD_NUM) {
+            continue;
+        }
+
+        int shared_memory_kb = 2 * HALF_BYTES * (tm * tk + tn * tk) / 1024;
+        if (shared_memory_kb > MAX_SHARED_MEMORY_KB) {
+            continue;
+        }
+
+        int mload = pick_load_fetch_size(tm, tk);
+        int nload = pick_load_fetch_size(tn, tk);
+        if (mload == 0 || nload == 0) {
+            continue;
+        }
+
+        for (int mlen : {4, 8}) {
+            if (cal_num % mlen != 0 || tm % mlen != 0) {
+                continue;
+            }
+
+            int nlen = cal_num / mlen;
+            int mcal = pick_fetch_size(mlen);
+            int ncal = pick_fetch_size(nlen);
+            if (mcal == 0 || ncal == 0) {
+                continue;
+            }
+
+            configs.push_back(
+                format_config(tm, tn, tk, mlen, mload, nload, mcal, ncal));
+        }
+    }
+
+    return configs;
+}
+
 } // 匿名命名空间
 
 int main(int argc, char **argv) {
@@ -174,10 +274,17 @@ int main(int argc, char **argv) {
         model = DOUBLE_BUFFER_MODEL;
     }
 
+#ifdef GENERATE_CONFIG_FP16
+    auto configs = generate_config_db_fp16(M, N, K, THREAD_NUM);
+#else
     auto configs = generate_config_db(M, N, K, THREAD_NUM);
+#endif
 
     std::ostringstream name_stream;
     name_stream << "db_t" << THREAD_NUM << "_M" << M << "N" << N << "K" << K;
+#ifdef GENERATE_CONFIG_FP16
+    name_stream << "_fp16";
+#endif
     std::string config_name = name_stream.str();
 
     std::ofstream fout("config.log");

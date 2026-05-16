@@ -1,5 +1,5 @@
 #include "common.hpp"
-#include "config_candidate.hpp"
+#include "config_candidate_fp16.hpp"
 #include "cuda_run.hpp"
 #include "sycl_run.hpp"
 
@@ -15,10 +15,10 @@
 #include <vector>
 
 // Define exactly one shape to compile/run for FP16 autotune.
-// #define AUTOTUNE_FP16_M32N32K64
+#define AUTOTUNE_FP16_M32N32K64
 // #define AUTOTUNE_FP16_M32N32K128
 // #define AUTOTUNE_FP16_M64N64K64
-#define AUTOTUNE_FP16_M64N64K128
+// #define AUTOTUNE_FP16_M64N64K128
 
 #ifdef AUTOTUNE_FP16_M32N32K64
 #define AUTOTUNE_FP16_M32N32K64_ENABLED 1
@@ -128,16 +128,13 @@ void autotune_sycl_fp16(Question q, std::vector<half> &A,
 #ifdef AUTOTUNE_FP16_M32N32K64
     if (q.M == 32 && q.N == 32 && q.K == 64) {
         found = true;
-        autotune_config_list<1, 32>(db_t32_M32N32K64{}, q, A, B, C,
+        autotune_config_list<1, 32>(db_t32_M32N32K64_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 64>(db_t64_M32N32K64{}, q, A, B, C,
+        autotune_config_list<1, 64>(db_t64_M32N32K64_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 128>(db_t128_M32N32K64{}, q, A, B, C,
-                                     bench, cuda_time, best,
-                                     config_percentages);
-        autotune_config_list<1, 256>(db_t256_M32N32K64{}, q, A, B, C,
+        autotune_config_list<1, 128>(db_t128_M32N32K64_fp16{}, q, A, B, C,
                                      bench, cuda_time, best,
                                      config_percentages);
     }
@@ -146,16 +143,13 @@ void autotune_sycl_fp16(Question q, std::vector<half> &A,
 #ifdef AUTOTUNE_FP16_M32N32K128
     if (q.M == 32 && q.N == 32 && q.K == 128) {
         found = true;
-        autotune_config_list<1, 32>(db_t32_M32N32K128{}, q, A, B, C,
+        autotune_config_list<1, 32>(db_t32_M32N32K128_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 64>(db_t64_M32N32K128{}, q, A, B, C,
+        autotune_config_list<1, 64>(db_t64_M32N32K128_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 128>(db_t128_M32N32K128{}, q, A, B, C,
-                                     bench, cuda_time, best,
-                                     config_percentages);
-        autotune_config_list<1, 256>(db_t256_M32N32K128{}, q, A, B, C,
+        autotune_config_list<1, 128>(db_t128_M32N32K128_fp16{}, q, A, B, C,
                                      bench, cuda_time, best,
                                      config_percentages);
     }
@@ -164,16 +158,13 @@ void autotune_sycl_fp16(Question q, std::vector<half> &A,
 #ifdef AUTOTUNE_FP16_M64N64K64
     if (q.M == 64 && q.N == 64 && q.K == 64) {
         found = true;
-        autotune_config_list<1, 32>(db_t32_M64N64K64{}, q, A, B, C,
+        autotune_config_list<1, 32>(db_t32_M64N64K64_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 64>(db_t64_M64N64K64{}, q, A, B, C,
+        autotune_config_list<1, 64>(db_t64_M64N64K64_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 128>(db_t128_M64N64K64{}, q, A, B, C,
-                                     bench, cuda_time, best,
-                                     config_percentages);
-        autotune_config_list<1, 256>(db_t256_M64N64K64{}, q, A, B, C,
+        autotune_config_list<1, 128>(db_t128_M64N64K64_fp16{}, q, A, B, C,
                                      bench, cuda_time, best,
                                      config_percentages);
     }
@@ -182,13 +173,13 @@ void autotune_sycl_fp16(Question q, std::vector<half> &A,
 #ifdef AUTOTUNE_FP16_M64N64K128
     if (q.M == 64 && q.N == 64 && q.K == 128) {
         found = true;
-        autotune_config_list<1, 64>(db_t64_M64N64K128{}, q, A, B, C,
+        autotune_config_list<1, 32>(db_t32_M64N64K128_fp16{}, q, A, B, C,
                                     bench, cuda_time, best,
                                     config_percentages);
-        autotune_config_list<1, 128>(db_t128_M64N64K128{}, q, A, B, C,
-                                     bench, cuda_time, best,
-                                     config_percentages);
-        autotune_config_list<1, 256>(db_t256_M64N64K128{}, q, A, B, C,
+        autotune_config_list<1, 64>(db_t64_M64N64K128_fp16{}, q, A, B, C,
+                                    bench, cuda_time, best,
+                                    config_percentages);
+        autotune_config_list<1, 128>(db_t128_M64N64K128_fp16{}, q, A, B, C,
                                      bench, cuda_time, best,
                                      config_percentages);
     }

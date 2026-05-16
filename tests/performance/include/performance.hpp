@@ -22,3 +22,9 @@ BestConfigRunResult run_best_config(const Question &q, std::vector<float> &A,
                                     std::vector<float> &C,
                                     ankerl::nanobench::Bench &bench,
                                     double cuda_time);
+
+BestConfigRunResult run_best_config(const Question &q, std::vector<half> &A,
+                                    std::vector<half> &B,
+                                    std::vector<half> &C,
+                                    ankerl::nanobench::Bench &bench,
+                                    double cuda_time);

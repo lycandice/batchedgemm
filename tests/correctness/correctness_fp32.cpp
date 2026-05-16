@@ -16,8 +16,8 @@
 extern std::vector<GemmConfig> configs;
 
 #ifdef MULTI_DATA_SCALE_TEST_FP32
-TEST_CASE("CORREXTNESS_TEST_FP32") {
-    std::ofstream("correctness.log", std::ios::trunc);
+TEST_CASE("CORRECTNESS_TEST_FP32") {
+    std::ofstream("correctness_fp32.log", std::ios::trunc);
 
     constexpr int begin_index = 0;
     constexpr int case_num = 8;

@@ -5,11 +5,26 @@
 
 std::vector<GemmConfig> configs;
 
+namespace {
+
+std::string find_gemm_config_path() {
+    for (const char *path :
+         {"tests/correctness/gemm.conf", "../tests/correctness/gemm.conf"}) {
+        std::ifstream fin(path);
+        if (fin) {
+            return path;
+        }
+    }
+    return "../tests/correctness/gemm.conf";
+}
+
+} // namespace
+
 int main(int argc, char **argv) {
     doctest::Context context;
     context.setOption("no-capture", true);
     context.applyCommandLine(argc, argv);
-    configs = load_gemm_config("../tests/correctness/gemm.conf");
+    configs = load_gemm_config(find_gemm_config_path());
     int result = context.run();
     return result;
 }

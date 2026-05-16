@@ -35,7 +35,7 @@ std::string case_label(int M, int N, int K) {
 }
 
 void write_performance_log(const std::vector<BestConfigRunResult> &results) {
-    std::ofstream logFile("performance.log", std::ios::app);
+    std::ofstream logFile("performance_fp32.log", std::ios::app);
     REQUIRE(logFile.is_open());
 
     std::set<int> batch_values;

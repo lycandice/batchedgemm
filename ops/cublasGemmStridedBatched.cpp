@@ -1,4 +1,4 @@
-#include "cublasGemmStridedBatched.hpp"
+#include "cublasGemmStridedBatched_fp16.hpp"
 
 // A B 均使用双缓冲
 // template<typename CONFIG>
@@ -207,7 +207,6 @@
 //         });
 //     });
 // }
-
 
 
 

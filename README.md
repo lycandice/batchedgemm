@@ -1,3 +1,4 @@
+
 # batchedgemm
 
 `batchedgemm` 是一个面向 NVIDIA GPU 的 Strided Batched GEMM 实验项目。项目使用 Intel oneAPI DPC++/SYCL 编写自定义 GEMM kernel，并使用 CUDA Runtime 与 cuBLAS 作为参考实现、正确性基准和性能对照。
